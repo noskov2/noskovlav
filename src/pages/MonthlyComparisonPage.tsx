@@ -4,6 +4,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { DeltaBadge } from '@/components/ui/DeltaBadge'
 import { useDataStore } from '@/store/dataStore'
 import { computeMonthlySeries, type MonthlyRow } from '@/kpi/monthlySeries'
+import { computeCategoryMonthlySeries } from '@/kpi/categoryMonthlySeries'
 import { computeDelta } from '@/kpi/monthComparison'
 import { reportingEndStr } from '@/kpi/dateRanges'
 import { formatLei, formatNumber, formatPct } from '@/lib/format'
@@ -73,6 +74,12 @@ export function MonthlyComparisonPage() {
   const defaultVatRatePct = settings?.defaultVatRatePct ?? 19
   const [sameDayRange, setSameDayRange] = useState(false)
 
+  const categories = useMemo(
+    () => Array.from(new Set(products.map((p) => p.category).filter(Boolean))).sort((a, b) => a.localeCompare(b)),
+    [products],
+  )
+  const [selectedCategory, setSelectedCategory] = useState<string>('')
+
   // Yesterday's day-of-month — "azi suntem în 22, am încărcat până pe 21" —
   // the same "last complete day" cutoff used everywhere else in the app
   // (reportingEndStr), so flipping this on compares every month's own
@@ -93,6 +100,18 @@ export function MonthlyComparisonPage() {
   const chartData = useMemo(
     () => activeMonths.map((m) => ({ label: m.shortLabel, value: m.summary.totalSales })),
     [activeMonths],
+  )
+
+  const categoryMonths = useMemo(
+    () =>
+      selectedCategory
+        ? computeCategoryMonthlySeries(transactions, products, selectedCategory, sameDayRange ? cutoffDay : undefined)
+        : [],
+    [transactions, products, selectedCategory, sameDayRange, cutoffDay],
+  )
+  const categoryChartData = useMemo(
+    () => categoryMonths.map((m) => ({ label: m.shortLabel, value: m.value })),
+    [categoryMonths],
   )
 
   if (transactions.length === 0) {
@@ -160,6 +179,88 @@ export function MonthlyComparisonPage() {
             <Bar dataKey="value" fill="#1fa46c" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
+      </div>
+
+      <div className="mb-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-slate-700">Comparație pe categorie</h3>
+          <select
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm text-slate-700"
+          >
+            <option value="">— alege o categorie —</option>
+            {categories.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {!selectedCategory ? (
+          <p className="text-sm text-slate-400">Alege o categorie ca să vezi vânzările ei lună de lună.</p>
+        ) : categoryMonths.length === 0 ? (
+          <p className="text-sm text-slate-400">Nicio vânzare găsită pentru „{selectedCategory}".</p>
+        ) : (
+          <>
+            <ResponsiveContainer width="100%" height={200}>
+              <BarChart data={categoryChartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={{ stroke: '#e2e8f0' }} tickLine={false} />
+                <YAxis
+                  tick={{ fontSize: 11, fill: '#94a3b8' }}
+                  axisLine={false}
+                  tickLine={false}
+                  width={64}
+                  tickFormatter={(v: number) => formatNumber(v)}
+                />
+                <Tooltip formatter={(v) => formatLei(Number(v))} contentStyle={{ borderRadius: 8, borderColor: '#e2e8f0', fontSize: 12 }} />
+                <Bar dataKey="value" fill="#2a78d6" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+
+            <div className="mt-4 overflow-x-auto scrollbar-thin">
+              <table className="min-w-full divide-y divide-slate-100 text-sm">
+                <thead>
+                  <tr className="text-left text-xs uppercase tracking-wide text-slate-400">
+                    <th className="sticky left-0 bg-white px-3 py-2">Indicator</th>
+                    {categoryMonths.map((m) => (
+                      <th key={m.monthKey} className="whitespace-nowrap px-3 py-2 text-right">
+                        {m.label}
+                        {sameDayRange && <span className="ml-1 font-normal normal-case text-slate-400">(1–{cutoffDay})</span>}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    { key: 'value', label: 'Valoare', get: (m: (typeof categoryMonths)[number]) => m.value, format: formatLei },
+                    { key: 'quantity', label: 'Cantitate', get: (m: (typeof categoryMonths)[number]) => m.quantity, format: (v: number) => formatNumber(v) },
+                  ].map((row) => (
+                    <tr key={row.key} className="border-b border-slate-100 last:border-b-0">
+                      <td className="sticky left-0 bg-white px-3 py-2 font-medium text-slate-700">{row.label}</td>
+                      {categoryMonths.map((m, i) => {
+                        const value = row.get(m)
+                        const prevValue = i > 0 ? row.get(categoryMonths[i - 1]) : null
+                        return (
+                          <td key={m.monthKey} className="whitespace-nowrap px-3 py-2 text-right">
+                            <div className="text-slate-800">{row.format(value)}</div>
+                            {i > 0 && prevValue != null && (
+                              <div className="mt-0.5 flex justify-end">
+                                <DeltaBadge delta={computeDelta(value, prevValue)} />
+                              </div>
+                            )}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">

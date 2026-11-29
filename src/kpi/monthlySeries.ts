@@ -18,9 +18,9 @@ export interface MonthlyRow {
   marginPct: number | null
 }
 
-const SHORT_MONTH_NAMES = ['Ian', 'Feb', 'Mar', 'Apr', 'Mai', 'Iun', 'Iul', 'Aug', 'Sep', 'Oct', 'Noi', 'Dec']
+export const SHORT_MONTH_NAMES = ['Ian', 'Feb', 'Mar', 'Apr', 'Mai', 'Iun', 'Iul', 'Aug', 'Sep', 'Oct', 'Noi', 'Dec']
 
-function daysInMonth(monthKey: string): number {
+export function daysInMonth(monthKey: string): number {
   const [y, m] = monthKey.split('-').map(Number)
   return new Date(y, m, 0).getDate()
 }
