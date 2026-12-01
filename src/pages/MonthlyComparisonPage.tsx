@@ -160,6 +160,32 @@ export function MonthlyComparisonPage() {
 
   return (
     <div>
+      {/* Scoped la această pagină — React scoate acest <style> din DOM la
+          navigare, deci landscape-ul nu rămâne „agățat" pentru alte pagini
+          printate ulterior. La print, rămâne vizibil DOAR tabelul principal
+          de comparație (graficul și secțiunea pe categorie se ascund) — e
+          singurul lucru cerut explicit, restul e doar zgomot pe hârtie. */}
+      <style>{`
+        @page { size: landscape; margin: 10mm; }
+        @media print {
+          .monthly-comparison-table-card {
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+          }
+          .monthly-comparison-table-card table {
+            font-size: 9px;
+          }
+          .monthly-comparison-table-card th,
+          .monthly-comparison-table-card td {
+            padding: 2px 4px !important;
+          }
+          .monthly-comparison-table-card .overflow-x-auto {
+            overflow: visible !important;
+          }
+        }
+      `}</style>
+
       <PageHeader
         title="Comparație lunară"
         description={
@@ -172,14 +198,14 @@ export function MonthlyComparisonPage() {
             <button
               onClick={exportExcel}
               title="Exportă tabelul de mai jos în Excel, exact cum e afișat (inclusiv Egal la egal, dacă e bifat)"
-              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 shadow-sm hover:bg-slate-50"
+              className="no-print rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 shadow-sm hover:bg-slate-50"
             >
               ⬇ Exportă Excel
             </button>
             <button
               onClick={() => setSameDayRange((v) => !v)}
               title={`Compară doar zilele 1–${cutoffDay} din fiecare lună, ca să fie egal la egal cu luna curentă (încă în desfășurare)`}
-              className={`rounded-lg border px-3 py-1.5 text-sm font-medium shadow-sm ${
+              className={`no-print rounded-lg border px-3 py-1.5 text-sm font-medium shadow-sm ${
                 sameDayRange
                   ? 'border-brand-500 bg-brand-500 text-white hover:bg-brand-600'
                   : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
@@ -191,7 +217,7 @@ export function MonthlyComparisonPage() {
         }
       />
 
-      <div className="mb-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="no-print mb-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <h3 className="mb-3 text-sm font-semibold text-slate-700">Vânzări totale pe lună</h3>
         <ResponsiveContainer width="100%" height={220}>
           <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -210,7 +236,7 @@ export function MonthlyComparisonPage() {
         </ResponsiveContainer>
       </div>
 
-      <div className="mb-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="no-print mb-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-slate-700">Comparație pe categorie</h3>
           <select
@@ -292,7 +318,7 @@ export function MonthlyComparisonPage() {
         )}
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="monthly-comparison-table-card rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="overflow-x-auto scrollbar-thin">
           <table className="min-w-full divide-y divide-slate-100 text-sm">
             <thead>
