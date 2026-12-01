@@ -8,6 +8,7 @@ import { computeCategoryMonthlySeries } from '@/kpi/categoryMonthlySeries'
 import { computeDelta } from '@/kpi/monthComparison'
 import { reportingEndStr } from '@/kpi/dateRanges'
 import { formatLei, formatNumber, formatPct } from '@/lib/format'
+import { downloadMonthlyComparisonWorkbook, type MonthlyComparisonFormat } from '@/reports/monthlyComparisonWorkbook'
 import {
   ResponsiveContainer,
   BarChart,
@@ -23,6 +24,7 @@ interface MetricDef {
   label: string
   get: (r: MonthlyRow) => number | null
   format: (v: number) => string
+  excelFormat: MonthlyComparisonFormat // number format applied on export — independent of the on-screen `format` string
   sub?: boolean // rendered as an indented "din care" breakdown of the row above
   group: string // which chenar (bordered box) this row belongs to — see GROUPS below
 }
@@ -41,28 +43,28 @@ const GROUPS: { key: string; label: string }[] = [
 ]
 
 const METRICS: MetricDef[] = [
-  { key: 'totalSales', label: 'Vânzări totale', get: (r) => r.summary.totalSales, format: formatLei, group: 'vanzari' },
-  { key: 'goodsSales', label: 'Vânzări marfă', get: (r) => r.summary.goodsSales, format: formatLei, group: 'vanzari' },
-  { key: 'fuelSales', label: 'Vânzări carburant', get: (r) => r.summary.fuelSales, format: formatLei, group: 'vanzari' },
-  { key: 'motorinaValue', label: 'din care: Motorină', get: (r) => r.fuelBreakdown.motorina.value, format: formatLei, sub: true, group: 'vanzari' },
-  { key: 'benzinaValue', label: 'din care: Benzină', get: (r) => r.fuelBreakdown.benzina.value, format: formatLei, sub: true, group: 'vanzari' },
-  { key: 'gplValue', label: 'din care: GPL', get: (r) => r.fuelBreakdown.gpl.value, format: formatLei, sub: true, group: 'vanzari' },
-  { key: 'totalLiters', label: 'Litri combustibil', get: (r) => r.summary.totalLiters, format: (v) => formatNumber(v), group: 'litri' },
-  { key: 'motorinaLiters', label: 'din care: Motorină', get: (r) => r.fuelBreakdown.motorina.quantity, format: (v) => `${formatNumber(v)} L`, sub: true, group: 'litri' },
-  { key: 'benzinaLiters', label: 'din care: Benzină', get: (r) => r.fuelBreakdown.benzina.quantity, format: (v) => `${formatNumber(v)} L`, sub: true, group: 'litri' },
-  { key: 'gplLiters', label: 'din care: GPL', get: (r) => r.fuelBreakdown.gpl.quantity, format: (v) => `${formatNumber(v)} L`, sub: true, group: 'litri' },
-  { key: 'receiptCount', label: 'Bonuri', get: (r) => r.summary.receiptCount, format: (v) => formatNumber(v), group: 'bonuri' },
-  { key: 'avgReceiptValue', label: 'Bon mediu', get: (r) => r.summary.avgReceiptValue, format: formatLei, group: 'bonuri' },
-  { key: 'crossSellPct', label: 'Cross-sell', get: (r) => r.summary.crossSellPct, format: (v) => formatPct(v), group: 'bonuri' },
-  { key: 'coffeeCount', label: 'Cafele vândute', get: (r) => r.summary.coffeeCount, format: (v) => formatNumber(v), group: 'categorii' },
-  { key: 'sandwichCount', label: 'Sandwich-uri vândute', get: (r) => r.summary.sandwichCount, format: (v) => formatNumber(v), group: 'categorii' },
-  { key: 'vitrinaCount', label: 'Dulciuri vitrină vândute', get: (r) => r.summary.vitrinaCount, format: (v) => formatNumber(v), group: 'categorii' },
-  { key: 'lemonadeCount', label: 'Limonade/ceaiuri vândute', get: (r) => r.summary.lemonadeCount, format: (v) => formatNumber(v), group: 'categorii' },
-  { key: 'promoValue', label: 'Vânzări prin promoții', get: (r) => r.summary.promoValue, format: formatLei, group: 'categorii' },
-  { key: 'grossProfit', label: 'Profit brut (cost cunoscut)', get: (r) => r.grossProfit, format: formatLei, group: 'profit' },
-  { key: 'fuelGrossProfit', label: 'din care: Combustibil', get: (r) => r.fuelGrossProfit, format: formatLei, sub: true, group: 'profit' },
-  { key: 'goodsGrossProfit', label: 'din care: Marfă', get: (r) => r.goodsGrossProfit, format: formatLei, sub: true, group: 'profit' },
-  { key: 'marginPct', label: 'Marjă', get: (r) => r.marginPct, format: (v) => formatPct(v), group: 'profit' },
+  { key: 'totalSales', label: 'Vânzări totale', get: (r) => r.summary.totalSales, format: formatLei, excelFormat: 'lei', group: 'vanzari' },
+  { key: 'goodsSales', label: 'Vânzări marfă', get: (r) => r.summary.goodsSales, format: formatLei, excelFormat: 'lei', group: 'vanzari' },
+  { key: 'fuelSales', label: 'Vânzări carburant', get: (r) => r.summary.fuelSales, format: formatLei, excelFormat: 'lei', group: 'vanzari' },
+  { key: 'motorinaValue', label: 'din care: Motorină', get: (r) => r.fuelBreakdown.motorina.value, format: formatLei, excelFormat: 'lei', sub: true, group: 'vanzari' },
+  { key: 'benzinaValue', label: 'din care: Benzină', get: (r) => r.fuelBreakdown.benzina.value, format: formatLei, excelFormat: 'lei', sub: true, group: 'vanzari' },
+  { key: 'gplValue', label: 'din care: GPL', get: (r) => r.fuelBreakdown.gpl.value, format: formatLei, excelFormat: 'lei', sub: true, group: 'vanzari' },
+  { key: 'totalLiters', label: 'Litri combustibil', get: (r) => r.summary.totalLiters, format: (v) => formatNumber(v), excelFormat: 'number', group: 'litri' },
+  { key: 'motorinaLiters', label: 'din care: Motorină', get: (r) => r.fuelBreakdown.motorina.quantity, format: (v) => `${formatNumber(v)} L`, excelFormat: 'number', sub: true, group: 'litri' },
+  { key: 'benzinaLiters', label: 'din care: Benzină', get: (r) => r.fuelBreakdown.benzina.quantity, format: (v) => `${formatNumber(v)} L`, excelFormat: 'number', sub: true, group: 'litri' },
+  { key: 'gplLiters', label: 'din care: GPL', get: (r) => r.fuelBreakdown.gpl.quantity, format: (v) => `${formatNumber(v)} L`, excelFormat: 'number', sub: true, group: 'litri' },
+  { key: 'receiptCount', label: 'Bonuri', get: (r) => r.summary.receiptCount, format: (v) => formatNumber(v), excelFormat: 'number', group: 'bonuri' },
+  { key: 'avgReceiptValue', label: 'Bon mediu', get: (r) => r.summary.avgReceiptValue, format: formatLei, excelFormat: 'lei', group: 'bonuri' },
+  { key: 'crossSellPct', label: 'Cross-sell', get: (r) => r.summary.crossSellPct, format: (v) => formatPct(v), excelFormat: 'pct', group: 'bonuri' },
+  { key: 'coffeeCount', label: 'Cafele vândute', get: (r) => r.summary.coffeeCount, format: (v) => formatNumber(v), excelFormat: 'number', group: 'categorii' },
+  { key: 'sandwichCount', label: 'Sandwich-uri vândute', get: (r) => r.summary.sandwichCount, format: (v) => formatNumber(v), excelFormat: 'number', group: 'categorii' },
+  { key: 'vitrinaCount', label: 'Dulciuri vitrină vândute', get: (r) => r.summary.vitrinaCount, format: (v) => formatNumber(v), excelFormat: 'number', group: 'categorii' },
+  { key: 'lemonadeCount', label: 'Limonade/ceaiuri vândute', get: (r) => r.summary.lemonadeCount, format: (v) => formatNumber(v), excelFormat: 'number', group: 'categorii' },
+  { key: 'promoValue', label: 'Vânzări prin promoții', get: (r) => r.summary.promoValue, format: formatLei, excelFormat: 'lei', group: 'categorii' },
+  { key: 'grossProfit', label: 'Profit brut (cost cunoscut)', get: (r) => r.grossProfit, format: formatLei, excelFormat: 'lei', group: 'profit' },
+  { key: 'fuelGrossProfit', label: 'din care: Combustibil', get: (r) => r.fuelGrossProfit, format: formatLei, excelFormat: 'lei', sub: true, group: 'profit' },
+  { key: 'goodsGrossProfit', label: 'din care: Marfă', get: (r) => r.goodsGrossProfit, format: formatLei, excelFormat: 'lei', sub: true, group: 'profit' },
+  { key: 'marginPct', label: 'Marjă', get: (r) => r.marginPct, format: (v) => formatPct(v), excelFormat: 'pct', group: 'profit' },
 ]
 
 function monthsCountLabel(n: number): string {
@@ -114,6 +116,24 @@ export function MonthlyComparisonPage() {
     [categoryMonths],
   )
 
+  // Exportă exact ce se vede pe ecran — activeMonths deja respectă
+  // "Egal la egal" (dacă e bifat, fiecare lună e deja tăiată la 1–cutoffDay;
+  // dacă nu, sunt lunile complete), așa că exportul nu trebuie să decidă
+  // nimic separat, doar să citească acea alegere din starea paginii.
+  function exportExcel() {
+    const monthHeaders = activeMonths.map((m) => (sameDayRange ? `${m.label} (1–${cutoffDay})` : m.label))
+    const groups = GROUPS.map((group) => ({
+      label: group.label,
+      rows: METRICS.filter((metric) => metric.group === group.key).map((metric) => ({
+        label: metric.label,
+        sub: metric.sub,
+        format: metric.excelFormat as MonthlyComparisonFormat,
+        values: activeMonths.map((m) => metric.get(m)),
+      })),
+    })).filter((g) => g.rows.length > 0)
+    void downloadMonthlyComparisonWorkbook(monthHeaders, groups)
+  }
+
   if (transactions.length === 0) {
     return (
       <div>
@@ -148,17 +168,26 @@ export function MonthlyComparisonPage() {
             : `Fiecare indicator (vânzări, litri, bonuri, cross-sell, categorii, profit), lună de lună, cu variația față de luna anterioară sub fiecare valoare — acoperă toate lunile cu date importate: ${monthsCountLabel(months.length)}.`
         }
         action={
-          <button
-            onClick={() => setSameDayRange((v) => !v)}
-            title={`Compară doar zilele 1–${cutoffDay} din fiecare lună, ca să fie egal la egal cu luna curentă (încă în desfășurare)`}
-            className={`rounded-lg border px-3 py-1.5 text-sm font-medium shadow-sm ${
-              sameDayRange
-                ? 'border-brand-500 bg-brand-500 text-white hover:bg-brand-600'
-                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            📅 Egal la egal (1–{cutoffDay})
-          </button>
+          <>
+            <button
+              onClick={exportExcel}
+              title="Exportă tabelul de mai jos în Excel, exact cum e afișat (inclusiv Egal la egal, dacă e bifat)"
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 shadow-sm hover:bg-slate-50"
+            >
+              ⬇ Exportă Excel
+            </button>
+            <button
+              onClick={() => setSameDayRange((v) => !v)}
+              title={`Compară doar zilele 1–${cutoffDay} din fiecare lună, ca să fie egal la egal cu luna curentă (încă în desfășurare)`}
+              className={`rounded-lg border px-3 py-1.5 text-sm font-medium shadow-sm ${
+                sameDayRange
+                  ? 'border-brand-500 bg-brand-500 text-white hover:bg-brand-600'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              📅 Egal la egal (1–{cutoffDay})
+            </button>
+          </>
         }
       />
 
