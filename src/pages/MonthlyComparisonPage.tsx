@@ -99,9 +99,26 @@ export function MonthlyComparisonPage() {
   )
   const activeMonths = sameDayRange ? monthsSameDayRange : months
 
+  // Exclus, nu inclus — astfel o lună nouă, abia importată, apare automat
+  // în tabel fără să trebuiască bifată manual; doar lunile pe care
+  // proprietarul le ascunde explicit rămân afară.
+  const [hiddenMonths, setHiddenMonths] = useState<Set<string>>(new Set())
+  function toggleMonth(monthKey: string) {
+    setHiddenMonths((prev) => {
+      const next = new Set(prev)
+      if (next.has(monthKey)) next.delete(monthKey)
+      else next.add(monthKey)
+      return next
+    })
+  }
+  const visibleMonths = useMemo(
+    () => activeMonths.filter((m) => !hiddenMonths.has(m.monthKey)),
+    [activeMonths, hiddenMonths],
+  )
+
   const chartData = useMemo(
-    () => activeMonths.map((m) => ({ label: m.shortLabel, value: m.summary.totalSales })),
-    [activeMonths],
+    () => visibleMonths.map((m) => ({ label: m.shortLabel, value: m.summary.totalSales })),
+    [visibleMonths],
   )
 
   const categoryMonths = useMemo(
@@ -116,19 +133,20 @@ export function MonthlyComparisonPage() {
     [categoryMonths],
   )
 
-  // Exportă exact ce se vede pe ecran — activeMonths deja respectă
+  // Exportă exact ce se vede pe ecran — visibleMonths deja respectă
   // "Egal la egal" (dacă e bifat, fiecare lună e deja tăiată la 1–cutoffDay;
-  // dacă nu, sunt lunile complete), așa că exportul nu trebuie să decidă
-  // nimic separat, doar să citească acea alegere din starea paginii.
+  // dacă nu, sunt lunile complete) ȘI lunile ascunse manual din tabel, așa
+  // că exportul nu trebuie să decidă nimic separat, doar să citească acea
+  // alegere din starea paginii.
   function exportExcel() {
-    const monthHeaders = activeMonths.map((m) => (sameDayRange ? `${m.label} (1–${cutoffDay})` : m.label))
+    const monthHeaders = visibleMonths.map((m) => (sameDayRange ? `${m.label} (1–${cutoffDay})` : m.label))
     const groups = GROUPS.map((group) => ({
       label: group.label,
       rows: METRICS.filter((metric) => metric.group === group.key).map((metric) => ({
         label: metric.label,
         sub: metric.sub,
         format: metric.excelFormat as MonthlyComparisonFormat,
-        values: activeMonths.map((m) => metric.get(m)),
+        values: visibleMonths.map((m) => metric.get(m)),
       })),
     })).filter((g) => g.rows.length > 0)
     void downloadMonthlyComparisonWorkbook(monthHeaders, groups)
@@ -319,87 +337,121 @@ export function MonthlyComparisonPage() {
       </div>
 
       <div className="monthly-comparison-table-card rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="overflow-x-auto scrollbar-thin">
-          <table className="min-w-full divide-y divide-slate-100 text-sm">
-            <thead>
-              <tr className="text-left text-xs uppercase tracking-wide text-slate-400">
-                <th className="sticky left-0 bg-white px-3 py-2">Indicator</th>
-                {activeMonths.map((m) => (
-                  <th key={m.monthKey} className="whitespace-nowrap px-3 py-2 text-right">
-                    {m.label}
-                    {sameDayRange && <span className="ml-1 font-normal normal-case text-slate-400">(1–{cutoffDay})</span>}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {GROUPS.map((group, gi) => {
-                const rows = METRICS.filter((m) => m.group === group.key)
-                if (!rows.length) return null
-                return (
-                  <>
-                    {gi > 0 && (
-                      <tr key={`${group.key}-spacer`} aria-hidden="true">
-                        <td colSpan={activeMonths.length + 1} className="h-3 p-0 border-0" />
-                      </tr>
-                    )}
-                    <tr key={`${group.key}-header`}>
-                      <td
-                        colSpan={activeMonths.length + 1}
-                        className="sticky left-0 rounded-t-md border-2 border-b-0 border-slate-300 bg-slate-100 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500"
-                      >
-                        {group.label}
-                      </td>
-                    </tr>
-                    {rows.map((metric, ri) => {
-                      // Left/right/bottom borders are set per-<td>, never on
-                      // the <tr> — browsers don't render left/right borders
-                      // on table rows themselves, only on cells.
-                      const isLastRow = ri === rows.length - 1
-                      // A faint divider between ordinary rows inside the box;
-                      // the box's own bottom edge (thicker, darker) replaces
-                      // it on the group's last row.
-                      const bottomBorder = isLastRow ? ' border-b-2 border-slate-300' : ' border-b border-slate-100'
-                      return (
-                        <tr key={metric.key} className={metric.sub ? 'bg-slate-50/60' : undefined}>
-                          <td
-                            className={`sticky left-0 border-l-2 border-slate-300 px-3 py-2${bottomBorder}${isLastRow ? ' rounded-bl-md' : ''} ${
-                              metric.sub ? 'bg-slate-50/60 pl-6 text-xs text-slate-500' : 'bg-white font-medium text-slate-700'
-                            }`}
-                          >
-                            {metric.label}
-                          </td>
-                          {activeMonths.map((m, i) => {
-                            const value = metric.get(m)
-                            const prevValue = i > 0 ? metric.get(activeMonths[i - 1]) : null
-                            const isLastCol = i === activeMonths.length - 1
-                            return (
-                              <td
-                                key={m.monthKey}
-                                className={`whitespace-nowrap px-3 py-2 text-right${bottomBorder}${isLastCol ? ' border-r-2 border-slate-300' : ''}${
-                                  isLastRow && isLastCol ? ' rounded-br-md' : ''
-                                }`}
-                              >
-                                <div className={metric.sub ? 'text-xs text-slate-600' : 'text-slate-800'}>
-                                  {value != null ? metric.format(value) : '—'}
-                                </div>
-                                {i > 0 && value != null && prevValue != null && (
-                                  <div className="mt-0.5 flex justify-end">
-                                    <DeltaBadge delta={computeDelta(value, prevValue)} />
-                                  </div>
-                                )}
-                              </td>
-                            )
-                          })}
-                        </tr>
-                      )
-                    })}
-                  </>
-                )
-              })}
-            </tbody>
-          </table>
+        <div className="no-print mb-3 flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-xs font-medium text-slate-500">Luni afișate:</span>
+          {activeMonths.map((m) => {
+            const hidden = hiddenMonths.has(m.monthKey)
+            return (
+              <button
+                key={m.monthKey}
+                onClick={() => toggleMonth(m.monthKey)}
+                className={`rounded-full border px-2.5 py-1 text-xs font-medium ${
+                  hidden
+                    ? 'border-slate-200 bg-white text-slate-400 hover:bg-slate-50'
+                    : 'border-brand-500 bg-brand-500 text-white hover:bg-brand-600'
+                }`}
+              >
+                {m.shortLabel}
+              </button>
+            )
+          })}
+          {hiddenMonths.size > 0 && (
+            <button onClick={() => setHiddenMonths(new Set())} className="ml-1 text-xs font-medium text-brand-600 hover:underline">
+              Arată toate
+            </button>
+          )}
         </div>
+
+        {visibleMonths.length === 0 ? (
+          <p className="text-sm text-slate-400">Nicio lună selectată — alege cel puțin una mai sus.</p>
+        ) : (
+          <div className="overflow-x-auto scrollbar-thin">
+            <table className="min-w-full border-collapse text-sm">
+              <thead>
+                <tr className="text-left text-xs uppercase tracking-wide text-slate-400">
+                  <th className="sticky left-0 border-r-2 border-r-slate-300 border-b-2 border-b-slate-300 bg-white px-3 py-2">Indicator</th>
+                  {visibleMonths.map((m, i) => (
+                    <th
+                      key={m.monthKey}
+                      className={`whitespace-nowrap border-b-2 border-b-slate-300 px-3 py-2 text-right ${
+                        i === visibleMonths.length - 1 ? 'border-r-2 border-r-slate-300' : 'border-r border-r-slate-200'
+                      }`}
+                    >
+                      {m.label}
+                      {sameDayRange && <span className="ml-1 font-normal normal-case text-slate-400">(1–{cutoffDay})</span>}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {GROUPS.map((group, gi) => {
+                  const rows = METRICS.filter((m) => m.group === group.key)
+                  if (!rows.length) return null
+                  return (
+                    <>
+                      {gi > 0 && (
+                        <tr key={`${group.key}-spacer`} aria-hidden="true">
+                          <td colSpan={visibleMonths.length + 1} className="h-3 p-0 border-0" />
+                        </tr>
+                      )}
+                      <tr key={`${group.key}-header`}>
+                        <td
+                          colSpan={visibleMonths.length + 1}
+                          className="sticky left-0 rounded-t-md border-2 border-b-0 border-slate-300 bg-slate-100 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500"
+                        >
+                          {group.label}
+                        </td>
+                      </tr>
+                      {rows.map((metric, ri) => {
+                        // Left/right/bottom borders are set per-<td>, never on
+                        // the <tr> — browsers don't render left/right borders
+                        // on table rows themselves, only on cells.
+                        const isLastRow = ri === rows.length - 1
+                        // A faint divider between ordinary rows inside the box;
+                        // the box's own bottom edge (thicker, darker) replaces
+                        // it on the group's last row.
+                        const bottomBorder = isLastRow ? ' border-b-2 border-b-slate-300' : ' border-b border-b-slate-100'
+                        return (
+                          <tr key={metric.key} className={metric.sub ? 'bg-slate-50/60' : undefined}>
+                            <td
+                              className={`sticky left-0 border-l-2 border-l-slate-300 border-r-2 border-r-slate-300 px-3 py-2${bottomBorder}${isLastRow ? ' rounded-bl-md' : ''} ${
+                                metric.sub ? 'bg-slate-50/60 pl-6 text-xs text-slate-500' : 'bg-white font-medium text-slate-700'
+                              }`}
+                            >
+                              {metric.label}
+                            </td>
+                            {visibleMonths.map((m, i) => {
+                              const value = metric.get(m)
+                              const prevValue = i > 0 ? metric.get(visibleMonths[i - 1]) : null
+                              const isLastCol = i === visibleMonths.length - 1
+                              return (
+                                <td
+                                  key={m.monthKey}
+                                  className={`whitespace-nowrap px-3 py-2 text-right${bottomBorder}${
+                                    isLastCol ? ' border-r-2 border-r-slate-300' : ' border-r border-r-slate-200'
+                                  }${isLastRow && isLastCol ? ' rounded-br-md' : ''}`}
+                                >
+                                  <div className={metric.sub ? 'text-xs text-slate-600' : 'text-slate-800'}>
+                                    {value != null ? metric.format(value) : '—'}
+                                  </div>
+                                  {i > 0 && value != null && prevValue != null && (
+                                    <div className="mt-0.5 flex justify-end">
+                                      <DeltaBadge delta={computeDelta(value, prevValue)} />
+                                    </div>
+                                  )}
+                                </td>
+                              )
+                            })}
+                          </tr>
+                        )
+                      })}
+                    </>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   )
