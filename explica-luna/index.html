@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explică-mi luna</title>
+<meta name="claude:search" content="Raport financiar lunar care explică în limbaj simplu cum a mers firma: vânzări, cheltuieli, profit, bani, clienți, furnizori, stocuri și activități. Se importă balanța de verificare și registrul-jurnal, apoi fiecare cifră poate fi urmărită până la cont, articol contabil și document. Include punte de profit tip cascadă, reconcilierea profit–numerar, constatări, întrebări pentru contabil și recomandări. Seamănă cu un raport de director financiar (CFO) sau un tablou de bord pentru administrator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body data-mode="management">
+<header class="top">
+  <div class="bar wrap">
+    <div class="brand"><strong>Explică-mi luna</strong><span id="company">Se încarcă…</span></div>
+    <div class="ctl">
+      <label class="sel"><span class="sr">Luna analizată</span><select id="month" aria-label="Luna analizată"></select></label>
+      <div class="seg" role="radiogroup" aria-label="Varianta de afișare">
+        <button type="button" data-mode="rapid" role="radio" aria-checked="false">Rapid</button>
+        <button type="button" data-mode="management" role="radio" aria-checked="true">Management</button>
+        <button type="button" data-mode="detaliat" role="radio" aria-checked="false">Detaliat</button>
+      </div>
+      <button type="button" class="btn lime" id="bImport">Importă balanța</button>
+      <details class="menu" id="mMore">
+        <summary class="btn ghost">Mai mult</summary>
+        <div class="pop">
+          <button type="button" id="bXlsx">Exportă în Excel</button>
+          <button type="button" id="bPdf">Exportă în PDF</button>
+          <button type="button" id="bPrint" hidden>Tipărește raportul</button>
+          <button type="button" id="bSaved">Rapoarte salvate</button>
+          <button type="button" id="bActs">Configurează activitățile</button>
+          <button type="button" id="bSource">Sursa datelor</button>
+        </div>
+      </details>
+    </div>
+  </div>
+  <div class="hero wrap">
+    <div class="hl">
+      <p class="meta" id="meta">Se pregătește raportul…</p>
+      <h1 id="headline">Explică-mi luna</h1>
+      <p class="verdict" id="verdict"></p>
+      <div class="kpis" id="kpis"></div>
+    </div>
+    <figure class="trend">
+      <figcaption>Cifra de afaceri și profitul net, ultimele 13 luni <span class="hint">Apăsați pe o lună pentru a o deschide</span></figcaption>
+      <svg id="trend" role="img" aria-label="Grafic: cifra de afaceri și profitul net pe ultimele 13 luni"></svg>
+      <div class="legend"><span class="lg ca">Cifra de afaceri</span><span class="lg pn">Profit net</span></div>
+    </figure>
+  </div>
+</header>
+<nav class="toc scroll" id="toc" aria-label="Secțiuni">
+  <a href="#rezumat">Rezumat</a><a href="#venituri">Venituri</a><a href="#cheltuieli">Cheltuieli</a><a href="#profit">Profit</a><a href="#numerar">Profit vs. bani</a><a href="#parteneri">Clienți și furnizori</a><a href="#stocuri">Stocuri</a><a href="#activitati">Activități</a><a href="#greseli">Greșeli</a><a href="#intrebari">Întrebări</a><a href="#recomandari">Luna următoare</a><a href="#lectii">Ce am învățat</a><a href="#verificari" class="det-i">Verificări</a>
+</nav>
+<div class="banner wrap" id="banner" hidden></div>
+<main id="main">
+  <section id="rapid" class="band only-rapid">
+    <div class="wrap">
+      <h2>Luna în 2 minute</h2>
+      <div class="cols2">
+        <div><h3>Ce s-a întâmplat</h3><div id="rNarr"></div></div>
+        <div><h3>Ce trebuie făcut acum</h3><ol id="rProb" class="plist"></ol><h3>Primele decizii</h3><ol id="rAct" class="plist"></ol></div>
+      </div>
+      <p><button type="button" class="btn" data-go="management">Deschide analiza completă</button></p>
+    </div>
+  </section>
+
+  <section id="rezumat" class="band">
+    <div class="wrap">
+      <h2>Rezumatul executiv al lunii</h2>
+      <div class="cols2">
+        <div id="narr" class="narr"></div>
+        <aside class="side">
+          <h3>Ce s-a schimbat semnificativ</h3><ul id="changes" class="dots"></ul>
+          <h3>Principalele probleme</h3><ol id="problems" class="plist"></ol>
+          <h3>De verificat cu prioritate</h3><ol id="priority" class="plist"></ol>
+        </aside>
+      </div>
+      <h3>Comparații</h3>
+      <p class="note">Valorile lunare (vânzări, cheltuieli, profit) se pot cumula. Soldurile (bani, creanțe, datorii) sunt fotografii la final de lună și nu se adună între luni.</p>
+      <div class="scroll"><table class="cmp" id="cmp"></table></div>
+    </div>
+  </section>
+
+  <section id="venituri" class="band">
+    <div class="wrap">
+      <h2>De unde au venit veniturile?</h2>
+      <div class="cols2">
+        <div><div id="revText"></div><div id="revBars" class="hbars"></div></div>
+        <div><h3>Contribuția activităților la cifra de afaceri</h3><div id="revAct" class="hbars"></div><h3>Ce a modificat veniturile</h3><div class="scroll"><table id="revDrv" class="t"></table></div></div>
+      </div>
+      <div class="scroll det"><table id="revTbl" class="t"></table></div>
+    </div>
+  </section>
+
+  <section id="cheltuieli" class="band">
+    <div class="wrap">
+      <h2>Unde s-au dus banii?</h2>
+      <p class="note">Cheltuiala contabilă apare la factură sau la consum. Plata apare când banii ies din cont. Mai jos sunt prezentate separat.</p>
+      <h3>Cheltuieli contabile pe categorii</h3>
+      <div class="scroll"><table id="expTbl" class="t exp"></table></div>
+      <div class="grid3" id="expLists"></div>
+      <h3>Plăți efective ale lunii</h3>
+      <div class="cols2"><div><div id="payOut" class="hbars"></div></div><div><h3 class="sm">Încasări</h3><div id="payIn" class="hbars"></div></div></div>
+    </div>
+  </section>
+
+  <section id="profit" class="band">
+    <div class="wrap">
+      <h2>De ce a crescut sau a scăzut profitul?</h2>
+      <p class="note" id="wfNote"></p>
+      <div id="wf" class="wf"></div>
+      <p class="chk" id="wfChk"></p>
+      <div class="cols2">
+        <div><h3>Contul de profit și pierdere al lunii</h3><div class="scroll"><table id="plTbl" class="t"></table></div></div>
+        <div><h3>Marje</h3><div id="margins" class="mgrid"></div><p class="note" id="ebitdaM"></p><p class="note det" id="plM"></p><p class="note">Rentabilitatea pe activități este prezentată în secțiunea „Analiza pe activități și gestiuni”.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="numerar" class="band">
+    <div class="wrap">
+      <h2>De ce am profit, dar nu am bani?</h2>
+      <div id="cfIntro" class="lede"></div>
+      <div id="cfWf" class="wf"></div>
+      <p class="chk" id="cfChk"></p>
+      <div class="grid3" id="cfSec"></div>
+      <div id="cfExt"></div>
+      <h3>Diferențe care contează</h3>
+      <div class="concepts" id="concepts"></div>
+    </div>
+  </section>
+
+  <section id="parteneri" class="band">
+    <div class="wrap">
+      <h2>Ce se întâmplă cu clienții și furnizorii?</h2>
+      <div class="mgrid" id="partKpi"></div>
+      <p class="lede" id="partFin"></p>
+      <div class="cols2">
+        <div><h3>Top 10 clienți după sold</h3><div class="scroll"><table id="topCl" class="t"></table></div></div>
+        <div><h3>Top 10 furnizori după sold</h3><div class="scroll"><table id="topFu" class="t"></table></div></div>
+      </div>
+      <div class="grid3" id="partLists"></div>
+      <div id="overdue"></div>
+    </div>
+  </section>
+
+  <section id="stocuri" class="band">
+    <div class="wrap">
+      <h2>Ce se întâmplă cu stocurile?</h2>
+      <div class="cols2">
+        <div><div class="mgrid" id="stKpi"></div><div class="scroll"><table id="stTbl" class="t"></table></div></div>
+        <div><h3>Stocuri și vânzări (indice, prima lună = 100)</h3><svg id="stChart" class="lc" role="img" aria-label="Evoluția stocurilor comparativ cu vânzările"></svg><div class="legend dark"><span class="lg st">Stocuri</span><span class="lg ca2">Cifra de afaceri</span></div><p id="stText" class="lede"></p></div>
+      </div>
+      <h3>Gestiuni cu variații neobișnuite</h3>
+      <div class="scroll"><table id="gest" class="t"></table></div>
+    </div>
+  </section>
+
+  <section id="activitati" class="band">
+    <div class="wrap">
+      <h2>Analiza pe activități și gestiuni</h2>
+      <p class="note">Contribuția = venituri − cheltuieli directe ale activității. Cheltuielile comune nu sunt repartizate arbitrar; puteți defini chei de repartizare din „Configurează activitățile”.</p>
+      <div class="scroll"><table id="actTbl" class="t act"></table></div>
+      <p class="lede" id="actCommon"></p>
+      <p><button type="button" class="btn" id="bActs2">Configurează activitățile și conturile</button></p>
+    </div>
+  </section>
+
+  <section id="greseli" class="band">
+    <div class="wrap">
+      <h2>Ce greșeli au fost identificate?</h2>
+      <div class="chips" id="fCats"></div>
+      <div id="findings" class="findings"></div>
+    </div>
+  </section>
+
+  <section id="intrebari" class="band">
+    <div class="wrap">
+      <h2>Ce ar trebui să întreb contabilul?</h2>
+      <p class="note">Întrebările sunt generate numai din problemele identificate în această lună. Puteți elimina, edita sau adăuga întrebări.</p>
+      <ol id="qList" class="qlist"></ol>
+      <form id="qForm" class="qadd"><label for="qNew" class="sr">Întrebare nouă</label><input id="qNew" placeholder="Adăugați o întrebare proprie" autocomplete="off"><button class="btn" type="submit">Adaugă</button></form>
+      <div class="row">
+        <button type="button" class="btn" id="qMail">Copiază pentru e-mail</button>
+        <button type="button" class="btn" id="qWa">Copiază pentru WhatsApp</button>
+        <button type="button" class="btn ghost2" id="qTxt">Descarcă lista (.txt)</button>
+        <span id="qMsg" class="msg" role="status"></span>
+      </div>
+    </div>
+  </section>
+
+  <section id="recomandari" class="band">
+    <div class="wrap">
+      <h2>Ce ar trebui să fac luna următoare?</h2>
+      <div id="recs"></div>
+    </div>
+  </section>
+
+  <section id="lectii" class="band">
+    <div class="wrap">
+      <h2>Ce am învățat luna aceasta?</h2>
+      <p class="note" id="lessNote"></p>
+      <div id="lessons" class="lessons"></div>
+    </div>
+  </section>
+
+  <section id="verificari" class="band det">
+    <div class="wrap">
+      <h2>Verificări matematice și balanța lunii</h2>
+      <ul id="checks" class="checks"></ul>
+      <h3>Balanța de verificare (conturi de detaliu)</h3>
+      <label for="balQ" class="sr">Caută în balanță</label><input id="balQ" class="search" placeholder="Caută cont sau denumire, de ex. 401 sau Focșani">
+      <div class="scroll"><table id="balTbl" class="t bal"></table></div>
+    </div>
+  </section>
+</main>
+<footer class="foot wrap"><p id="foot"></p></footer>
+
+<aside id="dr" class="drawer" aria-hidden="true" aria-label="Detalii">
+  <div class="dh">
+    <nav id="crumbs" class="crumbs" aria-label="Navigare în detaliu"></nav>
+    <button type="button" class="x" id="drX" aria-label="Închide detaliile">✕</button>
+  </div>
+  <div id="drHead" class="drhead"></div>
+  <div id="drTools" class="tools"></div>
+  <div id="drBody" class="drbody"></div>
+</aside>
+<div id="scrim" class="scrim" hidden></div>
+<dialog id="dlg"><div id="dlgBody"></div></dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+<div id="tip" class="tip" hidden></div>
+
+<script src="demo.js"></script>
+<script src="engine.js"></script>
+<script src="io.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
