@@ -79,12 +79,12 @@
     d.forEach((x, i) => {
       const cur = x.k === S.k;
       s += '<g data-k="' + x.k + '"><rect x="' + (pl + i * bw) + '" y="' + pt + '" width="' + bw + '" height="' + (H - pt - pb) + '" fill="transparent"/>';
-      s += '<rect x="' + (pl + i * bw + bw * 0.16) + '" y="' + y1(x.v.ca) + '" width="' + bw * 0.68 + '" height="' + Math.max(1, H - pb - y1(x.v.ca)) + '" rx="3" fill="' + (cur ? '#e6f5c8' : 'rgba(230,245,200,.45)') + '"/>';
-      s += '<text x="' + (pl + i * bw + bw / 2) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="12" fill="' + (cur ? '#fff' : '#9cc7bb') + '"' + (cur ? ' font-weight="700"' : '') + '>' + EL.MONTHS[+x.k.slice(5) - 1].slice(0, 3) + (i === 0 || x.k.slice(5) === '01' ? ' ' + x.k.slice(2, 4) : '') + '</text></g>';
+      s += '<rect x="' + (pl + i * bw + bw * 0.16) + '" y="' + y1(x.v.ca) + '" width="' + bw * 0.68 + '" height="' + Math.max(1, H - pb - y1(x.v.ca)) + '" rx="3" fill="' + (cur ? '#ffffff' : 'rgba(255,255,255,.28)') + '"/>';
+      s += '<text x="' + (pl + i * bw + bw / 2) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="12" fill="' + (cur ? '#fff' : '#8a8d92') + '"' + (cur ? ' font-weight="700"' : '') + '>' + EL.MONTHS[+x.k.slice(5) - 1].slice(0, 3) + (i === 0 || x.k.slice(5) === '01' ? ' ' + x.k.slice(2, 4) : '') + '</text></g>';
     });
     const pts = d.map((x, i) => (pl + i * bw + bw / 2) + ',' + y2(x.v.net)).join(' ');
-    s += '<polyline points="' + pts + '" fill="none" stroke="#ff6f59" stroke-width="3" stroke-linejoin="round"/>';
-    d.forEach((x, i) => (s += '<circle cx="' + (pl + i * bw + bw / 2) + '" cy="' + y2(x.v.net) + '" r="' + (x.k === S.k ? 5 : 3) + '" fill="#ff6f59" stroke="#003a32" stroke-width="2"/>'));
+    s += '<polyline points="' + pts + '" fill="none" stroke="#f2b544" stroke-width="3" stroke-linejoin="round"/>';
+    d.forEach((x, i) => (s += '<circle cx="' + (pl + i * bw + bw / 2) + '" cy="' + y2(x.v.net) + '" r="' + (x.k === S.k ? 5 : 3) + '" fill="#f2b544" stroke="#1c1d20" stroke-width="2"/>'));
     const c = d.findIndex((x) => x.k === S.k);
     if (c > -1) s += '<text x="' + Math.min(W - 4, Math.max(4, pl + c * bw + bw / 2)) + '" y="12" text-anchor="' + (c > d.length - 3 ? 'end' : c < 2 ? 'start' : 'middle') + '" font-size="12" fill="#fff">' + esc(L(d[c].v.ca)) + '</text>';
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
@@ -153,7 +153,7 @@
   }
 
   // ------------------------------------------------------------------ 24.3 cheltuieli
-  const spark = (h) => { const v = h.map((x) => x.v || 0); const mx = Math.max(...v, 0), mn = Math.min(...v, 0); const rg = mx - mn || 1; const pts = v.map((x, i) => ((i / Math.max(1, v.length - 1)) * 88 + 1).toFixed(1) + ',' + (24 - ((x - mn) / rg) * 22).toFixed(1)).join(' '); return '<svg class="spark" viewBox="0 0 90 26" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="' + pts.split(' ').pop().split(',')[0] + '" cy="' + pts.split(' ').pop().split(',')[1] + '" r="2.4" fill="#ff6f59"/></svg>'; };
+  const spark = (h) => { const v = h.map((x) => x.v || 0); const mx = Math.max(...v, 0), mn = Math.min(...v, 0); const rg = mx - mn || 1; const pts = v.map((x, i) => ((i / Math.max(1, v.length - 1)) * 88 + 1).toFixed(1) + ',' + (24 - ((x - mn) / rg) * 22).toFixed(1)).join(' '); return '<svg class="spark" viewBox="0 0 90 26" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="' + pts.split(' ').pop().split(',')[0] + '" cy="' + pts.split(' ').pop().split(',')[1] + '" r="2.4" fill="#f2b544"/></svg>'; };
   function renderExpenses() {
     const R = S.R, E = R.exp;
     $('expTbl').innerHTML = '<thead><tr><th>Categorie</th><th>Luna curentă</th><th>Luna precedentă</th><th>Diferență (lei)</th><th>Diferență (%)</th><th>% din cheltuieli</th><th>% din CA</th><th>Evoluție 13 luni</th><th class="ex">Posibile explicații</th></tr></thead><tbody>' +
@@ -256,7 +256,7 @@
     const line = (arr, col) => '<polyline points="' + arr.map((v, i) => X(i) + ',' + Y(v)).join(' ') + '" fill="none" stroke="' + col + '" stroke-width="2.5"/>';
     const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
     let s = '<line x1="34" x2="' + (W - 10) + '" y1="' + Y(100) + '" y2="' + Y(100) + '" stroke="' + ink + '" stroke-opacity=".25" stroke-dasharray="3 3"/><text x="2" y="' + (Y(100) + 4) + '" font-size="11" fill="' + ink + '">100</text>';
-    s += line(ib, dark ? '#6fd6ae' : '#00463c') + line(ia, '#ff6f59');
+    s += line(ib, '#d8d9db') + line(ia, '#f2b544');
     St.hist.forEach((x, i) => { if (i === 0 || i === a.length - 1 || x.k.slice(5) === '01') s += '<text x="' + X(i) + '" y="' + (H - 6) + '" font-size="11" text-anchor="' + (i === 0 ? 'start' : i === a.length - 1 ? 'end' : 'middle') + '" fill="' + ink + '">' + EL.MONTHS[+x.k.slice(5) - 1].slice(0, 3) + ' ' + x.k.slice(2, 4) + '</text>'; });
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.innerHTML = s;
   }
