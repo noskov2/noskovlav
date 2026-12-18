@@ -112,13 +112,17 @@
   };
 
   const MONTHS_RO = ['ian', 'feb', 'mar', 'apr', 'mai', 'iun', 'iul', 'aug', 'sep', 'oct', 'noi', 'dec'];
-  EL.guessMonth = function (s) {
+  EL.guessMonth = function (s, nameFirst) {
     s = deacc(s);
+    if (nameFirst) { const n = byName(s); if (n) return n; }
     let m = s.match(/(20\d\d)[-_. ]?(0[1-9]|1[0-2])(?!\d)/); if (m) return m[1] + '-' + m[2];
     m = s.match(/(0[1-9]|1[0-2])[-_. ](20\d\d)/); if (m) return m[2] + '-' + m[1];
-    const i = MONTHS_RO.findIndex((x) => s.includes(x)); const y = s.match(/20\d\d/);
-    if (i > -1 && y) return y[0] + '-' + String(i + 1).padStart(2, '0');
-    return null;
+    return byName(s);
+  };
+  // „Ianuarie 2025”, „(Februarie 2025)”, „martie-2026”
+  const byName = (s) => {
+    const m = s.match(/\b(ian|feb|mar|apr|mai|iun|iul|aug|sep|oct|noi|dec)[a-z]*\.?[\s_-]*(20\d\d)/);
+    return m ? m[2] + '-' + String(MONTHS_RO.indexOf(m[1]) + 1).padStart(2, '0') : null;
   };
 
   // ---- Detectare balanță
@@ -133,7 +137,11 @@
     const h1 = rows[hi].map((c) => deacc(c).trim());
     const next = (rows[hi + 1] || []).map((c) => deacc(c).trim());
     const two = next.filter((c) => /^(debit|credit|d|c|db|cr|debitor|creditor)$/.test(c)).length >= 2;
-    let grp = ''; const labels = h1.map((c, j) => { if (c) grp = c; return two ? ((c || grp) + ' ' + (next[j] || '')).trim() : c; });
+    const isD = (c) => /^(debit|d|db|debitor)$/.test(c), isC = (c) => /^(credit|c|cr|creditor)$/.test(c);
+    // grupuri debit/credit: titlul poate fi într-o singură celulă („Sold inițial”) sau împărțit pe două („Sold” | „inițial”)
+    const grpL = h1.slice();
+    if (two) for (let j = 0; j < h1.length - 1; j++) if (isD(next[j]) && isC(next[j + 1])) { const g = (h1[j] + ' ' + h1[j + 1]).replace(/\s+/g, ' ').trim() || grpL[j - 1] || ''; grpL[j] = g; grpL[j + 1] = g; j++; }
+    let grp = ''; const labels = grpL.map((c, j) => { if (c) grp = c; return two ? ((c || grp) + ' ' + (next[j] || '')).trim() : c; });
     const col = {};
     labels.forEach((l, j) => {
       if (col.code == null && /^(cont|simbol|simbol cont|nr\.? ?cont|cod cont|contul|cont sintetic|account)\b/.test(l) && !/denumire/.test(l)) { col.code = j; return; }
@@ -142,7 +150,8 @@
       let per = null;
       if (/(sold.*(final|sfarsit)|^sf ?[dc]$|^sf[dc]$|final)/.test(l)) per = 'sf';
       else if (/(total sume|sume totale|total rulaj|^ts ?[dc]$|^total)/.test(l)) per = 'ts';
-      else if (/(precedent|anterior|^rp ?[dc]$|cumulat)/.test(l)) per = 'rp';
+      else if (/(precedent|anterior|^rp ?[dc]$)/.test(l)) per = 'rp';
+      else if (/cumulat/.test(l)) per = 'cu';
       else if (/(initial|inceput|^si ?[dc]$|^sold an|sold la 1)/.test(l)) per = 'si';
       else if (/(rulaj|curent|lunii|luna|^r ?[dc]$|^rc ?[dc]$|^rul)/.test(l)) per = 'rc';
       if (per && side && col[per + side] == null) col[per + side] = j;
@@ -151,6 +160,12 @@
     const hasRC = col.rcd != null && col.rcc != null, hasSF = col.sfd != null && col.sfc != null;
     if (!hasSF && !(col.sid != null && hasRC)) { out.err = 'Nu am găsit coloanele de sold final debitor/creditor.'; return out; }
     out.col = col; out.labels = labels;
+    // titlul de deasupra tabelului: denumirea firmei și perioada („Cumulat Firma (Ianuarie 2025)”)
+    const above = rows.slice(0, hi).map((r) => r.filter((c) => c !== '' && c != null).join(' ').trim()).filter(Boolean);
+    out.title = above.join(' · ');
+    out.month = EL.guessMonth(above.join(' '), true);
+    const co = above.find((t) => /\b(srl|s\.r\.l|sa|s\.a|pfa|ii|snc|sca)\b\.?/i.test(t) && !/cod fiscal|registr/i.test(t));
+    if (co) out.company = co.replace(/^s\.?c\.?\s+/i, '').replace(/\s+/g, ' ').trim();
     const v = (r, k) => (col[k] == null ? 0 : EL.num(r[col[k]]));
     for (let i = hi + (two ? 2 : 1); i < rows.length; i++) {
       const r = rows[i];

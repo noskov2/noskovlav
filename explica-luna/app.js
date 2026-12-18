@@ -552,7 +552,7 @@
       try {
         const rows = await EL.readFile(f);
         const b = EL.detectBalance(rows);
-        if (b.ok) { pending.push({ file: f.name, type: 'bal', det: b, k: EL.guessMonth(f.name) || EL.addM(S.userDs ? Object.keys(S.userDs.months).sort().pop() || S.k : S.k, S.userDs ? 1 : 0) }); continue; }
+        if (b.ok) { if (b.company && !$('coName').value.trim()) $('coName').value = b.company; pending.push({ file: f.name, type: 'bal', det: b, k: EL.guessMonth(f.name) || b.month || EL.addM(S.userDs ? Object.keys(S.userDs.months).sort().pop() || S.k : S.k, S.userDs ? 1 : 0) }); continue; }
         const j = EL.detectJournal(rows);
         if (j.ok) { pending.push({ file: f.name, type: 'jrn', det: j }); continue; }
         pending.push({ file: f.name, type: 'err', err: b.err + ' / ' + j.err });
